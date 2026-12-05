@@ -78,6 +78,7 @@ private:
     static unsigned int ColorFromJson(const Json::Value& value, unsigned int default_color);
     static std::string AlignmentAttributes(const Json::Value& element);
     static bool IsListMarker(const std::string& marker);
+    static bool IsNumberedMarker(const std::string& marker);
     static const Json::Value& Child(const Json::Value& element, unsigned index);
 
     const Json::Value& document;

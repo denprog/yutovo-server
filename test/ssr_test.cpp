@@ -74,6 +74,46 @@ TEST_F(SsrTest, article_semantic)
     ) << ssr.GenerateArticle("Тестовый документ");
 }
 
+//Numbered lists are grouped into ol - an interruption or a variant change starts a new list, like the editor export
+TEST_F(SsrTest, article_numbered_list)
+{
+    Json::Value paragraphs;
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeString("маркер")), "•"));
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeString("первый")), "1."));
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeString("второй")), "1."));
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeString("текст"))));
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeString("скобка")), "1)"));
+
+    Json::Value document = MakeDocument(paragraphs);
+    SsrDocument ssr(document);
+    ASSERT_TRUE(ssr.GenerateArticle("Тестовый документ") ==
+        "<article>"
+            "<h1>Тестовый документ</h1>"
+            "<ul>"
+                "<li>"
+                    "<span style=\"font-family:'Arial';font-size:14px;\">маркер</span>"
+                "</li>"
+            "</ul>"
+            "<ol>"
+                "<li>"
+                    "<span style=\"font-family:'Arial';font-size:14px;\">первый</span>"
+                "</li>"
+                "<li>"
+                    "<span style=\"font-family:'Arial';font-size:14px;\">второй</span>"
+                "</li>"
+            "</ol>"
+            "<p>"
+                "<span style=\"font-family:'Arial';font-size:14px;\">текст</span>"
+            "</p>"
+            "<ol>"
+                "<li>"
+                    "<span style=\"font-family:'Arial';font-size:14px;\">скобка</span>"
+                "</li>"
+            "</ol>"
+        "</article>"
+    ) << ssr.GenerateArticle("Тестовый документ");
+}
+
 //Formulas are generated as MathML
 TEST_F(SsrTest, article_formula)
 {
@@ -297,7 +337,7 @@ TEST_F(SsrTest, article_link_image)
         "<article>"
             "<h1>Ссылки</h1>"
             "<p>"
-                "<a href=\"./Документация.yut\">документация</a>"
+                "<a href=\"./%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F.yut\">документация</a>"
                 "<img src=\"data:image/png;base64,iVBORw0KGgo=\">"
             "</p>"
         "</article>"
@@ -336,6 +376,33 @@ TEST_F(SsrTest, article_link_url_encoding)
             "</p>"
         "</article>"
     ) << ssr.GenerateArticle("Ссылки");
+}
+
+//Non-ascii characters in the link urls are percent encoded
+TEST_F(SsrTest, article_link_url_non_ascii_encoding)
+{
+    Json::Value link;
+    link["type"] = 39;
+    link["elements"] = "développement";
+    link["url"] = "./Développement d'une expression.yut";
+
+    Json::Value row;
+    row["type"] = 3;
+    row["elements"].append(link);
+
+    Json::Value paragraphs;
+    paragraphs.append(MakeParagraph("Texte", row));
+
+    Json::Value document = MakeDocument(paragraphs);
+    SsrDocument ssr(document);
+    ASSERT_TRUE(ssr.GenerateArticle("Liens") ==
+        "<article>"
+            "<h1>Liens</h1>"
+            "<p>"
+                "<a href=\"./D%C3%A9veloppement%20d&#39;une%20expression.yut\">développement</a>"
+            "</p>"
+        "</article>"
+    ) << ssr.GenerateArticle("Liens");
 }
 
 //The meta description text

@@ -232,6 +232,8 @@ std::string SsrDocument::ParagraphsToHtml(const std::vector<const Json::Value*>&
 {
     std::string html;
     bool in_list = false;
+    bool in_ordered = false;
+    std::string list_marker;
     for (const Json::Value* elements : element_arrays)
     {
         if (!elements || !elements->isArray())
@@ -239,13 +241,20 @@ std::string SsrDocument::ParagraphsToHtml(const std::vector<const Json::Value*>&
 
         for (const auto& element : *elements)
         {
-            bool marker = element["type"].asInt() == TYPE_PARAGRAPH && IsListMarker(element.get("marker", "").asString());
-            if (marker)
+            std::string marker = element["type"].asInt() == TYPE_PARAGRAPH ? element.get("marker", "").asString() : "";
+            bool numbered = IsNumberedMarker(marker);
+            //bullets share one ul regardless of the glyph, a numbered list continues only over the same variant - like the editor export
+            bool same_list = in_list && ((in_ordered && numbered && marker == list_marker) || (!in_ordered && !numbered));
+            if (IsListMarker(marker))
             {
-                if (!in_list)
+                if (!same_list)
                 {
-                    html += "<ul>";
+                    if (in_list)
+                        html += in_ordered ? "</ol>" : "</ul>";
+                    html += numbered ? "<ol>" : "<ul>";
                     in_list = true;
+                    in_ordered = numbered;
+                    list_marker = marker;
                 }
                 html += ListItemToHtml(element);
             }
@@ -253,7 +262,7 @@ std::string SsrDocument::ParagraphsToHtml(const std::vector<const Json::Value*>&
             {
                 if (in_list)
                 {
-                    html += "</ul>";
+                    html += in_ordered ? "</ol>" : "</ul>";
                     in_list = false;
                 }
                 html += ElementToHtml(element);
@@ -261,7 +270,7 @@ std::string SsrDocument::ParagraphsToHtml(const std::vector<const Json::Value*>&
         }
     }
     if (in_list)
-        html += "</ul>";
+        html += in_ordered ? "</ol>" : "</ul>";
     return html;
 }
 
@@ -530,7 +539,8 @@ std::string SsrDocument::StringToHtml(const Json::Value& element) const
 
 std::string SsrDocument::LinkToHtml(const Json::Value& element) const
 {
-    //control characters are not allowed in the url and are removed, spaces are percent encoded
+    //control characters are not allowed in the url and are removed, spaces and characters outside the printable ascii range are percent encoded
+    const char* hex = "0123456789ABCDEF";
     std::string url;
     for (char c : element["url"].asString())
     {
@@ -539,6 +549,12 @@ std::string SsrDocument::LinkToHtml(const Json::Value& element) const
             continue;
         if (u == ' ')
             url += "%20";
+        else if (u > 0x7e)
+        {
+            url += '%';
+            url += hex[u >> 4];
+            url += hex[u & 0xf];
+        }
         else
             url += c;
     }
@@ -834,7 +850,12 @@ std::string SsrDocument::AlignmentAttributes(const Json::Value& element)
 
 bool SsrDocument::IsListMarker(const std::string& marker)
 {
-    return marker == "•" || marker == "●" || marker == "♦" || marker == "■";
+    return marker == "•" || marker == "●" || marker == "♦" || marker == "■" || IsNumberedMarker(marker);
+}
+
+bool SsrDocument::IsNumberedMarker(const std::string& marker)
+{
+    return marker == "1." || marker == "1)";
 }
 
 const Json::Value& SsrDocument::Child(const Json::Value& element, unsigned index)
