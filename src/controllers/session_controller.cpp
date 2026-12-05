@@ -318,7 +318,8 @@ void SessionController::LibraryDocument(const HttpRequestPtr& req, std::function
 
     //the route capture keeps the percent encoding, while crawlers always encode
     //spaces and non-ascii names; decode before resolving the file
-    path = utils::urlDecode(path);
+    std::string requested = utils::urlDecode(path);
+    path = requested;
     std::replace(path.begin(), path.end(), '\\', '/');
 
     fs::path canonical_lib;
@@ -357,6 +358,19 @@ void SessionController::LibraryDocument(const HttpRequestPtr& req, std::function
         return;
     }
 
+    //non-canonical paths (double slashes, dot segments, backslashes) resolve to the same file
+    //and are permanently redirected to the canonical form to avoid duplicates for Google Search Console
+    std::string relative = file_path.lexically_relative(canonical_lib).string();
+    if (requested != relative)
+    {
+        GetLogger(session_id)->Info("Redirect library document: path={}, canonical={}", requested, relative);
+        auto resp = HttpResponse::newHttpResponse();
+        resp->setStatusCode(k301MovedPermanently);
+        resp->addHeader("location", "/library/" + PercentEncode(relative));
+        callback(resp);
+        return;
+    }
+
     if (session_id.empty())
     {
         if (!AddSession("-1", session_id))
@@ -375,8 +389,7 @@ void SessionController::LibraryDocument(const HttpRequestPtr& req, std::function
     session->insert("session_id", session_id);
 
     //generate the SEO version of the page with the document content
-    std::string canonical_url = SsrPage::CanonicalUrl(req->getHeader("Host"),
-        "/library/" + PercentEncode(file_path.lexically_relative(canonical_lib).string()));
+    std::string canonical_url = SsrPage::CanonicalUrl(req->getHeader("Host"), "/library/" + PercentEncode(relative));
     std::string page;
     if (SsrCache::GetInstance().GetLibraryPage(file_path.string(), file_path.stem().string(), canonical_url, page))
     {

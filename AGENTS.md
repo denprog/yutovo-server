@@ -41,6 +41,7 @@ The test executable starts an in-process Drogon instance, so you do not need to 
 - Functions must be inside classes.
 - Continuation lines use only one indentation level.
 - `break` after `case` is always on a new line.
+- Function definitions in a .cpp file must follow exactly the same order as their declarations in the corresponding header.
 
 ### Parenthesized expressions
 

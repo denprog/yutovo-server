@@ -124,6 +124,46 @@ TEST_F(SessionTest, library_path_traversal)
     }
 }
 
+//Non-canonical library document urls are permanently redirected to the canonical form
+TEST_F(SessionTest, library_canonical_redirect)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    auto check =
+        [&](const std::string& request_path, HttpStatusCode status, const std::string& location)
+        {
+            auto req = HttpRequest::newHttpRequest();
+            req->setMethod(drogon::Get);
+            req->setPath(request_path);
+
+            auto resp = client->sendRequest(req);
+            ReqResult& res = resp.first;
+            HttpResponsePtr& r = resp.second;
+            ASSERT_TRUE(res == ReqResult::Ok) << res;
+            ASSERT_TRUE(r->getStatusCode() == status)
+                << r->getStatusCode() << " " << r->getHeader("location");
+            ASSERT_TRUE(r->getHeader("location") == location)
+                << r->getHeader("location") << " " << location;
+        };
+
+    //the canonical url returns the page without a redirect
+    check("/library/en/Units/Force.yut", k200OK, "");
+
+    //a double slash is redirected to the canonical url
+    check("/library/fr//Aide/Calculs/Exemples%20de%20calculs/Nombres%20entiers.yut", k301MovedPermanently,
+        "/library/fr/Aide/Calculs/Exemples%20de%20calculs/Nombres%20entiers.yut");
+
+    //a dot segment is redirected to the canonical url
+    check("/library/en/./Units/Force.yut", k301MovedPermanently, "/library/en/Units/Force.yut");
+
+    //a backslash separated path is redirected to the canonical url
+    check("/library/en\\Units\\Force.yut", k301MovedPermanently, "/library/en/Units/Force.yut");
+
+    //the encoded canonical url of a name with spaces is returned without a redirect
+    check("/library/fr/Aide/Calculs/Exemples%20de%20calculs/Nombres%20entiers.yut", k200OK, "");
+}
+
 //Path traversal in static file requests must be rejected
 TEST_F(SessionTest, static_path_traversal)
 {
