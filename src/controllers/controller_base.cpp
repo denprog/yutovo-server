@@ -863,6 +863,8 @@ CURLcode ControllerBase::SendEmail(const std::string& from, const std::string& t
     email_message += "From: " + from + "\r\n";
     email_message += "To: " + to + "\r\n";
     email_message += "Subject: " + encoded_subject + "\r\n";
+    email_message += "Date: " + MailUtils::FormatRfc5322Date() + "\r\n";
+    email_message += "Message-ID: " + MailUtils::GenerateMessageId(from) + "\r\n";
     email_message += "MIME-Version: 1.0\r\n";
     email_message += "Content-Type: multipart/mixed; boundary=\"" + boundary + "\"\r\n";
     email_message += "\r\n";

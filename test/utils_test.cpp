@@ -6,6 +6,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <regex>
 #include "mock.h"
 #include "../src/utils.h"
 #include "../src/email_templates.h"
@@ -119,6 +120,28 @@ TEST(MailUtilsTest, QuotedPrintableSoftBreaks)
     while ((p = unfolded.find("=\r\n")) != std::string::npos)
         unfolded.erase(p, 3);
     EXPECT_EQ(unfolded, long_line);
+}
+
+TEST(MailUtilsTest, FormatRfc5322Date)
+{
+    std::string date = yutovo_server::MailUtils::FormatRfc5322Date();
+    //RFC 5322 date-time, e.g. "Sun, 13 Dec 2026 09:27:07 +0300"
+    std::regex pattern("^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [0-3][0-9] (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) "
+        "[0-9]{4} [0-2][0-9]:[0-5][0-9]:[0-5][0-9] [+-][0-9]{4}$");
+    EXPECT_TRUE(std::regex_match(date, pattern)) << date;
+}
+
+TEST(MailUtilsTest, GenerateMessageId)
+{
+    std::string id = yutovo_server::MailUtils::GenerateMessageId("no-reply@yutovo.ru");
+    std::regex pattern("^<[0-9]+\\.[0-9A-F]{16}@yutovo\\.ru>$");
+    EXPECT_TRUE(std::regex_match(id, pattern)) << id;
+    //no header injection through the address
+    std::string injected = yutovo_server::MailUtils::GenerateMessageId("user@example.com\r\nBcc: victim@example.com");
+    EXPECT_EQ(injected.find('\r'), std::string::npos);
+    EXPECT_EQ(injected.find('\n'), std::string::npos);
+    //consecutive ids differ
+    EXPECT_NE(id, yutovo_server::MailUtils::GenerateMessageId("no-reply@yutovo.ru"));
 }
 
 TEST(MailUtilsTest, EmailCodeCheckAcceptsLiveCode)

@@ -33,6 +33,8 @@ public:
     static std::string StripHeaderNewlines(const std::string& value);
     static std::string EncodeSubject(const std::string& subject);
     static std::string QuotedPrintableEncode(const std::string& value);
+    static std::string FormatRfc5322Date();
+    static std::string GenerateMessageId(const std::string& from);
 
     enum class Verdict
     {

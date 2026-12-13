@@ -7,6 +7,10 @@
 
 #include "utils.h"
 #include <regex>
+#include <cstdio>
+#include <ctime>
+#include <openssl/rand.h>
+#include <trantor/utils/Date.h>
 
 namespace yutovo_server
 {
@@ -214,6 +218,44 @@ std::string MailUtils::QuotedPrintableEncode(const std::string& value)
     encode_trailing_space();
     res += line;
     return res;
+}
+
+std::string MailUtils::FormatRfc5322Date()
+{
+    static const char* weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    static const char* months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+
+    std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    long offset = local.tm_gmtoff;
+    char sign = offset >= 0 ? '+' : '-';
+    if (offset < 0)
+        offset = -offset;
+    char buf[40];
+    snprintf(buf, sizeof(buf), "%s, %02d %s %04d %02d:%02d:%02d %c%02ld%02ld", weekdays[local.tm_wday], local.tm_mday,
+        months[local.tm_mon], local.tm_year + 1900, local.tm_hour, local.tm_min, local.tm_sec, sign, offset / 3600, (offset % 3600) / 60);
+    return buf;
+}
+
+std::string MailUtils::GenerateMessageId(const std::string& from)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    unsigned char random_bytes[8] = {0};
+    //if RAND_bytes fails the zeroed buffer is kept and the timestamp below still keeps ids unique
+    RAND_bytes(random_bytes, sizeof(random_bytes));
+    int64_t stamp = trantor::Date::now().microSecondsSinceEpoch();
+
+    std::string random_hex;
+    for (unsigned char b : random_bytes)
+    {
+        random_hex += hex[b >> 4];
+        random_hex += hex[b & 0x0F];
+    }
+
+    size_t at = from.find('@');
+    std::string domain = at == std::string::npos ? "localhost" : StripHeaderNewlines(from.substr(at + 1));
+    return "<" + std::to_string(stamp) + "." + random_hex + "@" + domain + ">";
 }
 
 MailUtils::Verdict MailUtils::Check(const std::string& stored, const std::string& submitted, int failed_attempts, int64_t age_seconds)
