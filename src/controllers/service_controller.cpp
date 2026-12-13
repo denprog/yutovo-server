@@ -1504,12 +1504,11 @@ void ServiceController::SetUserSettings(const HttpRequestPtr& req, std::function
             return;
         }
         auto email_code = (*json)["email_code"].asString();
-        if (email_code.empty() || session->get<std::string>("email_code") != email_code)
+        if (email_code.empty() || !VerifyEmailCode(session, email_code))
         {
             SendError(k400BadRequest, "Wrong email code", session_id, callback);
             return;
         }
-        session->erase("email_code");
 #endif
     
         try
@@ -1646,13 +1645,14 @@ void ServiceController::RecoverPassword(const HttpRequestPtr& req, std::function
 
     SessionPtr session = req->session();
 #ifndef TEST
-    if (session->get<std::string>("email_code") != email_code)
+    if (!VerifyEmailCode(session, email_code))
     {
         SendError(k400BadRequest, "Wrong email code", session_id, callback);
         return;
     }
+#else
+    EraseEmailCode(session);
 #endif
-    session->erase("email_code");
 
     ClearDbTurnOff t; //skip the clear db circles for a while
     orm::DbClientPtr db = app().getDbClient();
