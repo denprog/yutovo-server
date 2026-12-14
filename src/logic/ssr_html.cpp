@@ -559,12 +559,57 @@ std::string SsrDocument::LinkToHtml(const Json::Value& element) const
             url += c;
     }
 
+    auto is_alpha =
+        [](char c) -> bool
+        {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        };
+
+    //only http, https, mailto and relative urls are allowed in the href
+    auto allowed_url =
+        [&](const std::string& url) -> std::string
+        {
+            //the scheme ends at the colon, a colon after a slash, question mark or hash belongs to the path
+            std::string scheme;
+            bool has_scheme = false;
+            for (char c : url)
+            {
+                if (c == ':')
+                {
+                    has_scheme = true;
+                    break;
+                }
+                if (c == '/' || c == '?' || c == '#')
+                    break;
+                scheme += c;
+            }
+
+            if (!has_scheme)
+                return url;
+
+            bool valid = !scheme.empty() && is_alpha(scheme[0]);
+            for (size_t i = 1; valid && i < scheme.size(); ++i)
+            {
+                char c = scheme[i];
+                if (!is_alpha(c) && !(c >= '0' && c <= '9') && c != '+' && c != '-' && c != '.')
+                    valid = false;
+            }
+            if (!valid)
+                return "#";
+
+            for (char& c : scheme)
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (scheme != "http" && scheme != "https" && scheme != "mailto")
+                return "#";
+            return url;
+        };
+
     const Json::Value* format = FindStringFormat(element);
     std::string style;
     if (format)
         style = " " + StringStyle(format);
 
-    return "<a href=\"" + EscapeHtml(url) + "\"" + style + ">" + EscapeHtml(element["elements"].asString()) + "</a>";
+    return "<a href=\"" + EscapeHtml(allowed_url(url)) + "\"" + style + ">" + EscapeHtml(element["elements"].asString()) + "</a>";
 }
 
 std::string SsrDocument::CodeParagraphToHtml(const Json::Value& element) const

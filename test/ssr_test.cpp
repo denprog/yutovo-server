@@ -433,6 +433,69 @@ TEST_F(SsrTest, article_link_url_non_ascii_encoding)
     ) << ssr.GenerateArticle("Liens");
 }
 
+//Link urls with schemes other than http, https and mailto are replaced with "#" like the editor export
+TEST_F(SsrTest, article_link_url_scheme)
+{
+    Json::Value javascript;
+    javascript["type"] = 39;
+    javascript["elements"] = "клик";
+    javascript["url"] = "javascript:alert(1)";
+
+    //the tab is a control character and is removed before the scheme check
+    Json::Value obfuscated;
+    obfuscated["type"] = 39;
+    obfuscated["elements"] = "трюк";
+    obfuscated["url"] = "java\tscript:alert(1)";
+
+    Json::Value data;
+    data["type"] = 39;
+    data["elements"] = "данные";
+    data["url"] = "data:text/html,<b>";
+
+    Json::Value mail;
+    mail["type"] = 39;
+    mail["elements"] = "почта";
+    mail["url"] = "mailto:user@example.com";
+
+    Json::Value upper;
+    upper["type"] = 39;
+    upper["elements"] = "сайт";
+    upper["url"] = "HTTPS://EXAMPLE.COM";
+
+    Json::Value anchor;
+    anchor["type"] = 39;
+    anchor["elements"] = "раздел";
+    anchor["url"] = "#section";
+
+    Json::Value row;
+    row["type"] = 3;
+    row["elements"].append(javascript);
+    row["elements"].append(obfuscated);
+    row["elements"].append(data);
+    row["elements"].append(mail);
+    row["elements"].append(upper);
+    row["elements"].append(anchor);
+
+    Json::Value paragraphs;
+    paragraphs.append(MakeParagraph("Основной текст", row));
+
+    Json::Value document = MakeDocument(paragraphs);
+    SsrDocument ssr(document);
+    ASSERT_TRUE(ssr.GenerateArticle("Схемы") ==
+        "<article>"
+            "<h1>Схемы</h1>"
+            "<p>"
+                "<a href=\"#\">клик</a>"
+                "<a href=\"#\">трюк</a>"
+                "<a href=\"#\">данные</a>"
+                "<a href=\"mailto:user@example.com\">почта</a>"
+                "<a href=\"HTTPS://EXAMPLE.COM\">сайт</a>"
+                "<a href=\"#section\">раздел</a>"
+            "</p>"
+        "</article>"
+    ) << ssr.GenerateArticle("Схемы");
+}
+
 //The meta description text
 TEST_F(SsrTest, first_paragraph_text)
 {
