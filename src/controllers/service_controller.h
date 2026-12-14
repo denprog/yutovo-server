@@ -10,6 +10,7 @@
 
 #include "controller_base.h"
 #include <drogon/WebSocketClient.h>
+#include <limits>
 
 using namespace drogon;
 
@@ -77,6 +78,7 @@ private:
     static std::string SymbolicNodeToString(const Json::Value& node, int depth);
 
     static constexpr int max_symbolic_json_depth = 100;
+    static constexpr int version_number_cap = (std::numeric_limits<int>::max() - 9) / 10;
 
 #ifdef REMOTE_SOLVER
     WebSocketClientPtr solver_client;

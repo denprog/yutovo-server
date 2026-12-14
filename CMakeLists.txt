@@ -33,6 +33,11 @@ if(TEST)
     add_compile_definitions(TEST)
 endif()
 
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/config.json")
+    message(STATUS "config.json not found, created from config.json.sample")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/config.json.sample" "${CMAKE_CURRENT_SOURCE_DIR}/config.json")
+endif()
+
 add_subdirectory(src)
 if(TEST)
     add_subdirectory(test)

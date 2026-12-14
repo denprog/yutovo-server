@@ -1456,6 +1456,61 @@ TEST_F(ServiceTest, get_updates)
         HttpResponsePtr& r = resp.second;
         ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
     }
+
+    //wrong version formats are rejected
+    {
+        std::vector<std::string> w = {"1.2.36.7.8", "345345.435.456546", "1.2", "1.2.3.", "1..3", "v1.2.3", "1.2.x",
+            "101.1.1", "1.101.1", "1.2.101", "1000.100.100", "9999999999.1.1"};
+        for (const std::string& v : w)
+        {
+            Json::Value body;
+            body["version"] = v;
+            body["system"] = "Windows";
+            body["language"] = "en";
+            auto req = HttpRequest::newHttpJsonRequest(body);
+            req->setMethod(drogon::Post);
+            req->setPath("/service/get-updates");
+
+            auto resp = client->sendRequest(req);
+            HttpResponsePtr& r = resp.second;
+            ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << v << " -> " << r->getStatusCode();
+        }
+    }
+
+    //the maximal version has no update
+    {
+        Json::Value body;
+        body["version"] = "100.100.100";
+        body["system"] = "Windows";
+        body["language"] = "en";
+        auto req = HttpRequest::newHttpJsonRequest(body);
+        req->setMethod(drogon::Post);
+        req->setPath("/service/get-updates");
+
+        auto resp = client->sendRequest(req);
+        HttpResponsePtr& r = resp.second;
+        ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+        const auto json = r->jsonObject();
+        ASSERT_FALSE((*json)["hasUpdate"].asBool());
+    }
+
+    //the minimal version gets an update
+    {
+        Json::Value body;
+        body["version"] = "0.0.0";
+        body["system"] = "Windows";
+        body["language"] = "en";
+        auto req = HttpRequest::newHttpJsonRequest(body);
+        req->setMethod(drogon::Post);
+        req->setPath("/service/get-updates");
+
+        auto resp = client->sendRequest(req);
+        HttpResponsePtr& r = resp.second;
+        ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+        const auto json = r->jsonObject();
+        ASSERT_TRUE((*json)["hasUpdate"].asBool());
+        ASSERT_EQ((*json)["version"].asString(), "1.7.1");
+    }
 }
 
 //Variable definition has no result and is logged without '='

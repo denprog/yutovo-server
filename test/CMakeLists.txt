@@ -57,6 +57,7 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 endif()
 
 target_include_directories(${PROJECT_NAME}_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
     ${INSTALL_PATH}/include
     ${THIRD_PARTY_PATH}
     ${THIRD_PARTY_PATH}/drogon/include

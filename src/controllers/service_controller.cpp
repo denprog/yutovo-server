@@ -10,6 +10,7 @@
 #include <functional>
 #include <fstream>
 #include <iostream>
+#include <cstdio>
 #include <boost/iostreams/filtering_streambuf.hpp>
 #include <boost/iostreams/copy.hpp>
 #include <boost/iostreams/filter/gzip.hpp>
@@ -2181,14 +2182,23 @@ int ServiceController::CompareVersions(const std::string& a, const std::string& 
         int num_a = 0;
         int num_b = 0;
         while (i < a.size() && std::isdigit(static_cast<unsigned char>(a[i])))
-            num_a = num_a * 10 + (a[i++] - '0');
-        while (j < b.size() && std::isdigit(static_cast<unsigned char>(b[j])))
-            num_b = num_b * 10 + (b[j++] - '0');
-        if (num_a != num_b)
-            return num_a - num_b;
-        if (i < a.size() && a[i] == '.')
+        {
+            if (num_a < version_number_cap)
+                num_a = num_a * 10 + (a[i] - '0');
             ++i;
-        if (j < b.size() && b[j] == '.')
+        }
+        while (j < b.size() && std::isdigit(static_cast<unsigned char>(b[j])))
+        {
+            if (num_b < version_number_cap)
+                num_b = num_b * 10 + (b[j] - '0');
+            ++j;
+        }
+        if (num_a != num_b)
+            return num_a < num_b ? -1 : 1;
+        //exactly one non-digit separator is skipped per side on every pass, so the loop always advances
+        if (i < a.size() && !std::isdigit(static_cast<unsigned char>(a[i])))
+            ++i;
+        if (j < b.size() && !std::isdigit(static_cast<unsigned char>(b[j])))
             ++j;
     }
     return 0;
@@ -2234,6 +2244,20 @@ void ServiceController::GetUpdates(const HttpRequestPtr& req, std::function<void
     if (version.empty() || system.empty() || language.empty())
     {
         SendError(k400BadRequest, "Required fields are empty", session_id, callback);
+        return;
+    }
+
+    //the version must be exactly three integers 0..100 separated by two dots, anything else is rejected;
+    //the length cap keeps sscanf safe from int overflow, the charset check keeps it away from signs
+    int major = 0;
+    int minor = 0;
+    int patch = 0;
+    char extra = 0;
+    if (version.size() > 11 || version.find_first_not_of("0123456789.") != std::string::npos ||
+        std::sscanf(version.c_str(), "%d.%d.%d%c", &major, &minor, &patch, &extra) != 3 ||
+        major > 100 || minor > 100 || patch > 100)
+    {
+        SendError(k400BadRequest, "Invalid version format", session_id, callback);
         return;
     }
 
