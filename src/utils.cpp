@@ -232,9 +232,16 @@ std::string MailUtils::FormatRfc5322Date()
     char sign = offset >= 0 ? '+' : '-';
     if (offset < 0)
         offset = -offset;
+    long offset_hours = offset / 3600;
+    long offset_minutes = (offset % 3600) / 60;
+    //The utc offset is always less than a day, the clamps only guard the fixed buffer against a broken tm_gmtoff
+    if (offset_hours > 23)
+        offset_hours = 23;
+    if (offset_minutes > 59)
+        offset_minutes = 59;
     char buf[40];
     snprintf(buf, sizeof(buf), "%s, %02d %s %04d %02d:%02d:%02d %c%02ld%02ld", weekdays[local.tm_wday], local.tm_mday,
-        months[local.tm_mon], local.tm_year + 1900, local.tm_hour, local.tm_min, local.tm_sec, sign, offset / 3600, (offset % 3600) / 60);
+        months[local.tm_mon], local.tm_year + 1900, local.tm_hour, local.tm_min, local.tm_sec, sign, offset_hours, offset_minutes);
     return buf;
 }
 
