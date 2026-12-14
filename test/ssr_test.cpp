@@ -312,6 +312,34 @@ TEST_F(SsrTest, article_comparison)
 }
 
 //Links and images
+//A collapsed result row renders as the "Show result" label box
+TEST_F(SsrTest, article_hidden_result)
+{
+    //the hidden flag is hand-edited into the document json, the result content is not serialized
+    Json::Value result;
+    result["type"] = 25; //AUTO_RESULT
+    result["elements"] = Json::Value(Json::arrayValue);
+    result["hidden"] = true;
+
+    Json::Value equation = MakeLeftRight(18, MakeCodeRow(MakeCodeString("a+1")), MakeCodeRow(result));
+    //the equation needs the '=' shape in the middle, MakeLeftRight builds left/shape/right
+    Json::Value paragraphs;
+    paragraphs.append(MakeParagraph("Основной текст", MakeRow(MakeCodeBlock(MakeCodeParagraph(equation)))));
+
+    Json::Value document = MakeDocument(paragraphs);
+    SsrDocument ssr(document);
+    ASSERT_TRUE(ssr.GenerateArticle("Спрятанный") ==
+        "<article>"
+            "<h1>Спрятанный</h1>"
+            "<p><math xmlns='http://www.w3.org/1998/Math/MathML'>"
+                "<mrow><mi>a+1</mi></mrow>"
+                "<mo>=</mo>"
+                "<mrow><mtext>Show result</mtext></mrow>"
+            "</math></p>"
+        "</article>"
+    ) << ssr.GenerateArticle("Спрятанный");
+}
+
 TEST_F(SsrTest, article_link_image)
 {
     Json::Value link;
@@ -823,15 +851,17 @@ TEST_F(SessionTest, sitemap)
     ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
     ASSERT_TRUE(r->getContentType() == CT_APPLICATION_XML) << r->getContentType();
 
-    //the test server host is www.yutovo.ru:9001 and the scheme defaults to https;
+    //the test server host comes from the address and the scheme defaults to https
     std::string body(r->getBody());
+    std::string base = address;
+    base.replace(0, strlen("http"), "https");
     std::string header =
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-        "<url><loc>https://www.yutovo.ru:9001/</loc></url>\n";
+        "<url><loc>" + base + "/</loc></url>\n";
     ASSERT_TRUE(body.compare(0, header.size(), header) == 0) << body.substr(0, 300);
-    ASSERT_TRUE(body.find("<loc>https://www.yutovo.ru:9001/library/de/") != std::string::npos) << body.substr(0, 300);
-    ASSERT_TRUE(body.find("<loc>https://www.yutovo.ru:9001/library/en/Units/Force.yut</loc>") != std::string::npos) << body.substr(0, 300);
+    ASSERT_TRUE(body.find("<loc>" + base + "/library/de/") != std::string::npos) << body.substr(0, 300);
+    ASSERT_TRUE(body.find("<loc>" + base + "/library/en/Units/Force.yut</loc>") != std::string::npos) << body.substr(0, 300);
     //non-ascii names and spaces are percent encoded, the extension is kept
     ASSERT_TRUE(body.find("%D0%9E%20%D0%AE%D1%82%D0%BE%D0%B2%D0%BE.yut</loc>") != std::string::npos) << body.substr(0, 300);
     ASSERT_TRUE(body.find("<lastmod>") != std::string::npos) << body.substr(0, 300);

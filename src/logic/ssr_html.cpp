@@ -623,6 +623,9 @@ std::string SsrDocument::LeftRightToHtml(const Json::Value& element, const std::
 
 std::string SsrDocument::ResultToHtml(const Json::Value& element) const
 {
+    //a collapsed result renders as the "Show result" label box (mirrors the editor ResultRow::ToHtml)
+    if (element.get("hidden", false).asBool())
+        return "<mtext>Show result</mtext>";
     //the results are solved on the client; a saved document may keep the value in the first child
     const Json::Value& children = element["elements"];
     if (children.isArray() && children.size() > 0)
