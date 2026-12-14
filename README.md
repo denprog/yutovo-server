@@ -59,6 +59,12 @@ DB_PASSWORD=your_db_password
 EMAIL_PASSWORD=your_email_password
 ```
 
+The `config.json` file is not tracked by git: the `library_path`, `solver_address`, `email_server`
+and `email_name` parameters (and the `document_root` and `ssl` paths) are individual. On the first
+`cmake` configure it is created from `config.json.sample` — fill in your own values. `make install`
+never overwrites an already installed `deploy/bin/config.json`, so an updated config on the server
+survives reinstalls.
+
 Run the server:
 
 ```

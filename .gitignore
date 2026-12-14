@@ -3,4 +3,5 @@ build
 cert
 keys
 yutovo-server.env
+config.json
 .zcode
