@@ -41,7 +41,7 @@ int main(int argc, char** argv)
         f <<
             "<html>"
                 "<head>"
-                    "<title>Yutovo - visual online calculator</title>"
+                    "<title>Yutovo - visual online math notebook</title>"
                 "</head>"
                 "<body>"
                     "<div id=q-app></div>"

@@ -441,7 +441,7 @@ TEST_F(SsrTest, head_links)
     std::string index_html =
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
             "</head>"
             "<body>"
                 "<div id=q-app></div>"
@@ -452,7 +452,7 @@ TEST_F(SsrTest, head_links)
     ASSERT_TRUE(page ==
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
                 "<link rel=\"canonical\" href=\"https://yutovo.com/\">"
                 "<link rel=\"alternate\" hreflang=\"ru-RU\" href=\"https://yutovo.ru/\">"
                 "<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://yutovo.com/\">"
@@ -473,7 +473,7 @@ TEST_F(SsrTest, page)
     std::string index_html =
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
                 "<meta charset=utf-8>"
             "</head>"
             "<body>"
@@ -770,7 +770,7 @@ TEST_F(SessionTest, library_ssr_page_not_found)
     ASSERT_TRUE(body ==
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
             "</head>"
             "<body>"
                 "<div id=q-app></div>"
@@ -906,7 +906,7 @@ TEST_F(SessionTest, user_document_ssr_page)
     ASSERT_TRUE(body ==
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
             "</head>"
             "<body>"
                 "<div id=q-app></div>"
@@ -937,7 +937,7 @@ TEST_F(SessionTest, root_page)
     ASSERT_TRUE(body ==
         "<html>"
             "<head>"
-                "<title>Yutovo - visual online calculator</title>"
+                "<title>Yutovo - visual online math notebook</title>"
                 "<link rel=\"canonical\" href=\"https://yutovo.ru/\">"
                 "<link rel=\"alternate\" hreflang=\"ru-RU\" href=\"https://yutovo.ru/\">"
                 "<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://yutovo.com/\">"

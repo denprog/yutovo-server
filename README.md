@@ -1,5 +1,5 @@
 # Yutovo project
-Yutovo is a powerful calculator with graphical representation of mathematics operations inside a text editor.
+Yutovo is a visual math notebook.
 
 Yutovo server provides data for the [Yutovo web site](https://github.com/denprog/yutovo-web). It is based on [drogon](https://github.com/drogonframework/drogon/) and uses Postgresql database store user info and their documents.
 

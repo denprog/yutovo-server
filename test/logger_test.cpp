@@ -152,7 +152,7 @@ TEST_F(LoggerTest, ref_request_after_eviction)
     ASSERT_TRUE(r != nullptr);
     ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
     std::string body(r->getBody());
-    ASSERT_TRUE(body.find("<title>Yutovo - visual online calculator</title>") != std::string::npos) << body;
+    ASSERT_TRUE(body.find("<title>Yutovo - visual online math notebook</title>") != std::string::npos) << body;
 }
 
 }
