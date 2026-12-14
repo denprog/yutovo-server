@@ -41,7 +41,9 @@ class ControllerBase
 {
 public:
     ControllerBase();
-    
+
+    static void SetCustomErrorHandler();
+
 protected:
     void SendOk(std::function<void (const HttpResponsePtr &)>& callback);
     void SendOk(std::function<void (const HttpResponsePtr &)>& callback, const std::string& document_id, const std::string& session_id);

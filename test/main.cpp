@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "mock.h"
+#include "../src/controllers/controller_base.h"
 #include <filesystem>
 #include <fstream>
 
@@ -88,6 +89,7 @@ int main(int argc, char** argv)
             drogon::app().setDocumentRoot(doc_root);
             drogon::app().enableSession();
             drogon::app().setThreadNum(1);
+            yutovo_server::ControllerBase::SetCustomErrorHandler();
             drogon::app().run();
         });
     

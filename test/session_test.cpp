@@ -7,6 +7,9 @@
 
 #include <gtest/gtest.h>
 #include "mock.h"
+#include "../src/utils.h"
+#include <filesystem>
+#include <fstream>
 
 namespace yutovo_server_test
 {
@@ -206,6 +209,52 @@ TEST_F(SessionTest, static_path_traversal)
     expect_not_found("/icons/%2e%2e%2f%2e%2e%2fetc%2fpasswd");
     expect_not_found("/images/%2e%2e%2f%2e%2e%2fetc%2fpasswd");
     expect_not_found("/downloads/%2e%2e%2f%2e%2e%2fetc%2fpasswd");
+}
+
+//Probing of non-existent paths must return 404 and log the client IP for the fail2ban filter
+TEST_F(SessionTest, probe_404_logging)
+{
+    auto client = HttpClient::newHttpClient(address);
+
+    auto expect_not_found =
+        [&](drogon::HttpMethod method, const std::string& path)
+        {
+            auto req = HttpRequest::newHttpRequest();
+            req->setMethod(method);
+            req->setPath(path);
+
+            auto resp = client->sendRequest(req);
+            ReqResult& res = resp.first;
+            HttpResponsePtr& r = resp.second;
+            ASSERT_TRUE(res == ReqResult::Ok) << path << ": " << res;
+            ASSERT_TRUE(r->getStatusCode() == k404NotFound) << path << ": " << r->getStatusCode();
+            std::string body(r->getBody());
+            ASSERT_TRUE(body == "{\"error\":\"Path not found\"}") << path << ": " << body;
+        };
+
+    //a single-segment probe falls into the static file handler
+    expect_not_found(drogon::Get, "/sse");
+    //multi-segment and unknown POST probes fall into the framework 404 handler
+    expect_not_found(drogon::Get, "/wp-admin/setup.php");
+    expect_not_found(drogon::Post, "/api/login");
+
+    std::error_code ec;
+    namespace fs = std::filesystem;
+    fs::path dir = fs::path(yutovo_server::GetDeployPath()) / "log" / "yutovo-server";
+    std::string log;
+    for (const auto& entry : fs::directory_iterator(dir, ec))
+    {
+        if (!entry.is_regular_file() || entry.path().filename().string().rfind("server_", 0) != 0)
+            continue;
+        std::ifstream f(entry.path());
+        std::string s;
+        while (std::getline(f, s))
+            log += s + "\n";
+    }
+
+    ASSERT_TRUE(log.find("Static file path not found: sse, ip=127.0.0.1, User-Agent=") != std::string::npos) << log;
+    ASSERT_TRUE(log.find("Path not found: /wp-admin/setup.php, ip=127.0.0.1, User-Agent=") != std::string::npos) << log;
+    ASSERT_TRUE(log.find("Path not found: /api/login, ip=127.0.0.1, User-Agent=") != std::string::npos) << log;
 }
 
 }

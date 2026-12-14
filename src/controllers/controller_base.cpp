@@ -8,6 +8,7 @@
 #include "controller_base.h"
 #include "utils.h"
 #include <jwt-cpp/jwt.h>
+#include <drogon/plugins/RealIpResolver.h>
 #include <fstream>
 #include <system_error>
 #include <boost/uuid/uuid.hpp>
@@ -249,7 +250,8 @@ void ControllerBase::SendJson(std::function<void (const HttpResponsePtr &)>& cal
 void ControllerBase::SendFile(const HttpRequestPtr& req, std::function<void (const HttpResponsePtr &)>& callback, const fs::path& path)
 {
     std::string session_id;
-    GetSessionId(req, callback, session_id);
+    if (!GetSessionId(req, callback, session_id))
+        return;
     auto if_modified = req->getHeader("if-modified-since");
     if (!if_modified.empty())
     {
@@ -264,7 +266,6 @@ void ControllerBase::SendFile(const HttpRequestPtr& req, std::function<void (con
                 fs::file_time_type::clock::now() + std::chrono::system_clock::now()));
             if (client_time >= t)
             {
-                std::string session_id;
                 GetLogger(session_id)->Debug("File not changed: path={}", path.string());
                 auto resp = HttpResponse::newHttpResponse();
                 resp->setStatusCode(k304NotModified);
@@ -333,6 +334,28 @@ void ControllerBase::SendError(const HttpStatusCode status_code, const char* des
     resp->setStatusCode(status_code);
     callback(resp);
     GetLogger(session_id)->Error("{}: {}", (int)status_code, description);
+}
+
+//Catch the framework-level errors for the paths that no controller matches and log them for the fail2ban filter
+void ControllerBase::SetCustomErrorHandler()
+{
+    drogon::app().setCustomErrorHandler(
+        [](HttpStatusCode code, const HttpRequestPtr& req) -> HttpResponsePtr
+        {
+            if (code == k404NotFound)
+            {
+                GetLogger("")->Error("Path not found: {}, ip={}, User-Agent={}", req->path(),
+                    drogon::plugin::RealIpResolver::GetRealAddr(req).toIp(), req->getHeader("User-Agent"));
+                Json::Value r;
+                r["error"] = "Path not found";
+                auto resp = HttpResponse::newHttpJsonResponse(r);
+                resp->setStatusCode(k404NotFound);
+                return resp;
+            }
+            auto resp = HttpResponse::newHttpResponse();
+            resp->setStatusCode(code);
+            return resp;
+        });
 }
 
 bool ControllerBase::ParseRefreshToken(const std::string& refresh_token, std::string& refresh_uuid, std::string& login, const std::string& session_id, 

@@ -9,6 +9,7 @@
 #include <drogon/HttpAppFramework.h>
 #include <yutovo-logger/logger.h>
 #include "logic/clear_db.h"
+#include "controllers/controller_base.h"
 #include "utils.h"
 
 using namespace yutovo;
@@ -19,7 +20,6 @@ int main(int argc, char *argv[])
     const char* version = "1.1.11";
 
     yutovo_server::GetLogger("")->Info("Yutovo server start, version: {}", version);
-    yutovo_server::GetLogger("")->SetLevel(yutovo::LogLevel::LEVEL_DEBUG);
 
     Logger::GetInstance(yutovo_server::GetDeployPath() + "/log/yutovo-server/server", "server", true, true)->Info(
         "Yutovo server start, version: {}", version);
@@ -67,6 +67,7 @@ int main(int argc, char *argv[])
                 if (!document_root.empty())
                     drogon::app().setDocumentRoot(document_root);
                 drogon::app().enableSession();
+                yutovo_server::ControllerBase::SetCustomErrorHandler();
                 drogon::app().run();
             });
         

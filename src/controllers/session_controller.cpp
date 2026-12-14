@@ -30,10 +30,10 @@ SessionController::SessionController()
 void SessionController::Root(const HttpRequestPtr& req, std::function<void (const HttpResponsePtr &)>&& callback, std::string param, std::string ref)
 {
     std::string session_id;
-    GetSessionId(req, callback, session_id);
+    if (!GetSessionId(req, callback, session_id))
+        return;
 
     auto p = req->path();
-    GetLogger(session_id)->SetLevel(yutovo::LogLevel::LEVEL_DEBUG);
     if (!ref.empty())
     {
         GetLogger(session_id)->Debug("Request root: path={}, ref={}, ip={}", p, ref, drogon::plugin::RealIpResolver::GetRealAddr(req).toIp());
@@ -544,7 +544,8 @@ void SessionController::Downloads(const HttpRequestPtr& req, std::function<void 
             root_prefix += '/';
         if (!file_path.string().starts_with(root_prefix))
         {
-            GetLogger(session_id)->Error("Download path not allowed: {}", p);
+            GetLogger("")->Error("Download path not allowed: {}, ip={}, User-Agent={}", p,
+                drogon::plugin::RealIpResolver::GetRealAddr(req).toIp(), req->getHeader("User-Agent"));
             SendError(k404NotFound, "Path not found", session_id, callback);
             return;
         }
@@ -556,7 +557,8 @@ void SessionController::Downloads(const HttpRequestPtr& req, std::function<void 
     }
     catch (const std::exception& ex)
     {
-        GetLogger(session_id)->Error("Download file path not found: {}", p);
+        GetLogger("")->Error("Download file path not found: {}, ip={}, User-Agent={}", p,
+            drogon::plugin::RealIpResolver::GetRealAddr(req).toIp(), req->getHeader("User-Agent"));
         SendError(k404NotFound, "Path not found", session_id, callback);
     }
 }
@@ -620,7 +622,8 @@ bool SessionController::SendStaticFile(const HttpRequestPtr& req, std::function<
             root_prefix += '/';
         if (!file_path.string().starts_with(root_prefix))
         {
-            GetLogger(session_id)->Error("Static file path not allowed: {}", relative);
+            GetLogger("")->Error("Static file path not allowed: {}, ip={}, User-Agent={}", relative,
+                drogon::plugin::RealIpResolver::GetRealAddr(req).toIp(), req->getHeader("User-Agent"));
             SendError(k404NotFound, "Path not found", session_id, callback);
             return false;
         }
@@ -629,7 +632,8 @@ bool SessionController::SendStaticFile(const HttpRequestPtr& req, std::function<
     }
     catch (const std::exception& ex)
     {
-        GetLogger(session_id)->Error("Static file path not found: {}", relative);
+        GetLogger("")->Error("Static file path not found: {}, ip={}, User-Agent={}", relative,
+            drogon::plugin::RealIpResolver::GetRealAddr(req).toIp(), req->getHeader("User-Agent"));
         SendError(k404NotFound, "Path not found", session_id, callback);
         return false;
     }
