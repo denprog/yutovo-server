@@ -540,4 +540,122 @@ TEST_F(AuthTest, set_language1)
     UnRegister(client, "User1", access_token);
 }
 
+//A code received on one address must not verify a registration with another address
+TEST_F(AuthTest, register_email_code_other_email)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    StartPage(client);
+
+    SendEmailCode(client, "User1", "attacker@mail.com");
+
+    //register an account with someone else's e-mail using the code received on the attacker's address
+    Json::Value body;
+    body["login"] = "User1";
+    body["email"] = "victim@mail.com";
+    body["password"] = "11";
+    body["email_code"] = test_email_code;
+    auto req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/register");
+
+    auto resp = client->sendRequest(req);
+    auto r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
+
+    //the rejected attempt must not consume the code, the same code registers the matching address
+    body["email"] = "attacker@mail.com";
+    req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/register");
+    resp = client->sendRequest(req);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+}
+
+//A wrong code must be rejected, a correct one registers after a rejected attempt
+TEST_F(AuthTest, register_wrong_email_code)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    StartPage(client);
+
+    SendEmailCode(client, "User1", "user1@mail.com");
+
+    Json::Value body;
+    body["login"] = "User1";
+    body["email"] = "user1@mail.com";
+    body["password"] = "11";
+    body["email_code"] = "111111";
+    auto req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/register");
+
+    auto resp = client->sendRequest(req);
+    auto r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
+
+    body["email_code"] = test_email_code;
+    req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/register");
+    resp = client->sendRequest(req);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+}
+
+//Registration with a malformed e-mail must be rejected
+TEST_F(AuthTest, register_not_an_email)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    StartPage(client);
+
+    SendEmailCode(client, "User1", "user1@mail.com");
+
+    Json::Value body;
+    body["login"] = "User1";
+    body["email"] = "not-an-email";
+    body["password"] = "11";
+    body["email_code"] = test_email_code;
+    auto req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/register");
+
+    auto resp = client->sendRequest(req);
+    auto r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
+}
+
+//The welcome e-mail content comes from a server-side template, client-supplied subject and message are ignored
+TEST_F(AuthTest, send_email_ignores_client_content)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    StartPage(client);
+
+    Register(client, "User1", "user1@mail.com", "11");
+
+    std::string access_token, document_id, name, language;
+    Login(client, "User1", "11", access_token, document_id, name, language);
+
+    Json::Value body;
+    body["subject"] = "<script>phishing subject</script>";
+    body["message"] = "<b>arbitrary client html</b>";
+    auto req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/send-email");
+    req->addHeader("access_token", access_token);
+
+    auto resp = client->sendRequest(req);
+    auto r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+
+    UnRegister(client, "User1", access_token);
+}
+
 }

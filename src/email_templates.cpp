@@ -10,27 +10,47 @@
 namespace yutovo_server
 {
 
-namespace
+EmailTemplate EmailTemplates::GetVerificationEmailTemplate(const std::string& action, const std::string& language)
 {
+    VerificationKind kind = kRegisterVerification;
+    if (action == "recover_password" || action == "change_password")
+        kind = kPasswordVerification;
+    else if (action == "change_email")
+        kind = kEmailVerification;
 
-struct VerificationStrings
+    const VerificationStrings& s = GetVerificationStrings(kind, language);
+    EmailTemplate result;
+    result.subject = s.subject;
+    result.body_html = BuildVerificationHtml(s.subject, s.greeting, s.body1, s.body2, s.ignore, s.sign);
+    return result;
+}
+
+EmailTemplate EmailTemplates::GetWelcomeEmailTemplate(const std::string& login, const std::string& name, const std::string& language)
 {
-    const char* subject;
-    const char* greeting;
-    const char* body1;
-    const char* body2;
-    const char* ignore;
-    const char* sign;
-};
+    const WelcomeStrings& s = GetWelcomeStrings(language);
 
-enum VerificationKind
-{
-    kRegisterVerification,
-    kPasswordVerification,
-    kEmailVerification
-};
+    //the user-supplied login and name are interpolated as text, never as html
+    const std::string escaped_login = EscapeHtml(login);
+    const std::string displayed_name = name.empty() ? escaped_login : EscapeHtml(name);
+    const std::string support_email = "<a href=\"mailto:support@yutovo.ru\">support@yutovo.ru</a>";
 
-const VerificationStrings& GetVerificationStrings(VerificationKind kind, const std::string& language)
+    auto interpolate =
+        [&escaped_login, &displayed_name, &support_email](std::string text)
+        {
+            ReplaceAll(text, "{{login}}", escaped_login);
+            ReplaceAll(text, "{{name}}", displayed_name);
+            ReplaceAll(text, "{{email}}", support_email);
+            return text;
+        };
+
+    EmailTemplate result;
+    result.subject = s.subject;
+    result.body_html = BuildWelcomeHtml(s.subject, interpolate(s.greeting), interpolate(s.congrats), interpolate(s.login_info),
+        s.full_access, interpolate(s.support), s.sign);
+    return result;
+}
+
+const EmailTemplates::VerificationStrings& EmailTemplates::GetVerificationStrings(VerificationKind kind, const std::string& language)
 {
     static const VerificationStrings strings[7][kEmailVerification + 1] =
     {
@@ -54,7 +74,7 @@ const VerificationStrings& GetVerificationStrings(VerificationKind kind, const s
         },
         //ru
         {
-            {"Регистрация на Ютово", "Подтвердите свою регистрацию",
+            {"Регистрация в Ютово", "Подтвердите свою регистрацию",
                 "Вы начали регистрацию на сайте <a href=\"https://yutovo.com\">yutovo.com</a>.",
                 "Для завершения регистрации введите этот код в поле проверки:",
                 "Если вы не начинали регистрацию, проигнорируйте это письмо.",
@@ -179,6 +199,76 @@ const VerificationStrings& GetVerificationStrings(VerificationKind kind, const s
     return strings[lang][kind];
 }
 
+const EmailTemplates::WelcomeStrings& EmailTemplates::GetWelcomeStrings(const std::string& language)
+{
+    static const WelcomeStrings strings[7] =
+    {
+        //en
+        {"Registration on Yutovo", "Welcome, {{name}}!",
+            "You have successfully registered on <a href=\"https://yutovo.com\">yutovo.com</a>.",
+            "Your login: {{login}}.",
+            "You now have full access to all features of the service.",
+            "If you have any questions, feel free to contact support at {{email}}.",
+            "Best regards,<br>The yutovo.com team."},
+        //ru
+        {"Регистрация в Ютово", "Добро пожаловать, {{name}}!",
+            "Вы успешно зарегистрировались на сайте <a href=\"https://yutovo.com\">yutovo.com</a>.",
+            "Ваш логин: {{login}}.",
+            "Сейчас у вас есть полный доступ ко всем функциям сервиса.",
+            "Если у Вас есть вопросы, обращайтесь на {{email}}.",
+            "С уважением,<br>Команда yutovo.com."},
+        //de
+        {"Registrierung bei Yutovo", "Willkommen, {{name}}!",
+            "Sie haben sich erfolgreich auf <a href=\"https://yutovo.com\">yutovo.com</a> registriert.",
+            "Ihr Login: {{login}}.",
+            "Sie haben jetzt vollen Zugriff auf alle Funktionen des Dienstes.",
+            "Bei Fragen wenden Sie sich an {{email}}.",
+            "Mit freundlichen Grüßen,<br>das Team von yutovo.com."},
+        //fr
+        {"Inscription sur Yutovo", "Bienvenue, {{name}} !",
+            "Votre inscription sur le site <a href=\"https://yutovo.com\">yutovo.com</a> a réussi.",
+            "Votre identifiant : {{login}}.",
+            "Vous avez maintenant un accès complet à toutes les fonctions du service.",
+            "Si vous avez des questions, contactez-nous à {{email}}.",
+            "Cordialement,<br>L'équipe yutovo.com."},
+        //es
+        {"Registro en Yutovo", "¡Bienvenido, {{name}}!",
+            "Se ha registrado con éxito en <a href=\"https://yutovo.com\">yutovo.com</a>.",
+            "Su usuario: {{login}}.",
+            "Ahora tiene acceso completo a todas las funciones del servicio.",
+            "Si tiene preguntas, contacte a {{email}}.",
+            "Con respecto,<br>El equipo de yutovo.com."},
+        //it
+        {"Registrazione su Yutovo", "Benvenuti, {{name}}!",
+            "Vi siete registrati con successo sul sito <a href=\"https://yutovo.com\">yutovo.com</a>.",
+            "Il vostro identificativo: {{login}}.",
+            "Ora avete pieno accesso a tutte le funzioni del servizio.",
+            "Se avete domande, contattateci a {{email}}.",
+            "Cordiali saluti,<br>Il team di yutovo.com."},
+        //pt_BR
+        {"Cadastro no Yutovo", "Bem-vindo, {{name}}!",
+            "Você se cadastrou com sucesso em <a href=\"https://yutovo.com\">yutovo.com</a>.",
+            "Seu login: {{login}}.",
+            "Agora você tem acesso completo a todos os recursos do serviço.",
+            "Se tiver dúvidas, entre em contato pelo {{email}}.",
+            "Atenciosamente,<br>Equipe yutovo.com."}
+    };
+
+    size_t lang = 0; //en
+    if (language == "ru")
+        lang = 1;
+    else if (language == "de")
+        lang = 2;
+    else if (language == "fr")
+        lang = 3;
+    else if (language == "es")
+        lang = 4;
+    else if (language == "it")
+        lang = 5;
+    else if (language == "pt_BR")
+        lang = 6;
+
+    return strings[lang];
 }
 
 std::string EmailTemplates::BuildVerificationHtml(const std::string& subject, const std::string& greeting, const std::string& body1,
@@ -220,38 +310,97 @@ std::string EmailTemplates::BuildVerificationHtml(const std::string& subject, co
         </body>
         </html>)HTML";
 
-    auto replace_all = [&html](const std::string& from, const std::string& to)
-    {
-        size_t p = html.find(from);
-        while (p != std::string::npos)
-        {
-            html.replace(p, from.size(), to);
-            p = html.find(from, p + to.size());
-        }
-    };
-
-    replace_all("{{subject}}", subject);
-    replace_all("{{greeting}}", greeting);
-    replace_all("{{body1}}", body1);
-    replace_all("{{body2}}", body2);
-    replace_all("{{ignore}}", ignore);
-    replace_all("{{sign}}", sign);
+    ReplaceAll(html, "{{subject}}", subject);
+    ReplaceAll(html, "{{greeting}}", greeting);
+    ReplaceAll(html, "{{body1}}", body1);
+    ReplaceAll(html, "{{body2}}", body2);
+    ReplaceAll(html, "{{ignore}}", ignore);
+    ReplaceAll(html, "{{sign}}", sign);
     return html;
 }
 
-EmailTemplate EmailTemplates::GetVerificationEmailTemplate(const std::string& action, const std::string& language)
+std::string EmailTemplates::BuildWelcomeHtml(const std::string& subject, const std::string& greeting, const std::string& congrats,
+    const std::string& login_info, const std::string& full_access, const std::string& support, const std::string& sign)
 {
-    VerificationKind kind = kRegisterVerification;
-    if (action == "recover_password" || action == "change_password")
-        kind = kPasswordVerification;
-    else if (action == "change_email")
-        kind = kEmailVerification;
+    std::string html = R"HTML(<!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="utf-8">
+            <title>{{subject}}</title>
+        </head>
+        <body style="margin: 0; padding: 0; background-color: #f4f4f4; font-family: Arial, sans-serif;">
+            <table width="100%" bgcolor="#f4f4f4" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td align="center">
+                        <table width="800" cellpadding="0" cellspacing="0" border="0" style="margin: 40px 0;">
+                            <tr>
+                                <td bgcolor="#ffffff" style="padding: 40px 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                                    <h1 style="font-size: 24px; color: #333333; margin: 0 0 20px; text-align: center;">{{greeting}}</h1>
+                                    <p style="font-size: 16px; line-height: 1.6; color: #555555;">{{congrats}}</p>
+                                    <p style="font-size: 16px; line-height: 1.6; color: #555555;">{{login_info}}<br></p>
+                                    <p style="font-size: 16px; line-height: 1.6; color: #555555;">{{full_access}}</p>
+                                    <p style="font-size: 16px; line-height: 1.6; color: #555555;">{{support}}</p>
+                                    <p style="font-size: 16px; line-height: 1.6; color: #555555;">{{sign}}</p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </body>
+        </html>)HTML";
 
-    const VerificationStrings& s = GetVerificationStrings(kind, language);
-    EmailTemplate result;
-    result.subject = s.subject;
-    result.body_html = BuildVerificationHtml(s.subject, s.greeting, s.body1, s.body2, s.ignore, s.sign);
-    return result;
+    ReplaceAll(html, "{{subject}}", subject);
+    ReplaceAll(html, "{{greeting}}", greeting);
+    ReplaceAll(html, "{{congrats}}", congrats);
+    ReplaceAll(html, "{{login_info}}", login_info);
+    ReplaceAll(html, "{{full_access}}", full_access);
+    ReplaceAll(html, "{{support}}", support);
+    ReplaceAll(html, "{{sign}}", sign);
+    return html;
+}
+
+std::string EmailTemplates::EscapeHtml(const std::string& value)
+{
+    std::string res;
+    res.reserve(value.size());
+    for (char c : value)
+    {
+        switch (c)
+        {
+        case '&':
+            res += "&amp;";
+            break;
+        case '<':
+            res += "&lt;";
+            break;
+        case '>':
+            res += "&gt;";
+            break;
+        case '\"':
+            res += "&quot;";
+            break;
+        case '\'':
+            res += "&#39;";
+            break;
+        default:
+            res += c;
+            break;
+        }
+    }
+    return res;
+}
+
+void EmailTemplates::ReplaceAll(std::string& text, const std::string& from, const std::string& to)
+{
+    if (from.empty())
+        return;
+    size_t p = text.find(from);
+    while (p != std::string::npos)
+    {
+        text.replace(p, from.size(), to);
+        p = text.find(from, p + to.size());
+    }
 }
 
 }

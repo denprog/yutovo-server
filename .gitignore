@@ -5,3 +5,5 @@ keys
 yutovo-server.env
 config.json
 .zcode
+compile_commands.json
+.cache

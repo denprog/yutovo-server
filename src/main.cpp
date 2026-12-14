@@ -60,10 +60,20 @@ int main(int argc, char *argv[])
         std::thread app_thread = std::thread(
             [&]()
             {
-                drogon::app().
-                    createDbClient("postgresql", db_host, db_port, db_name, db_user, db_password, 1, "", "default", false, "", DB_TIMEOUT, false).
-                    addListener("0.0.0.0", 9001).
-                    loadConfigFile("config.json");
+                drogon::orm::PostgresConfig db_config{};
+                db_config.host = db_host;
+                db_config.port = db_port;
+                db_config.databaseName = db_name;
+                db_config.username = db_user;
+                db_config.password = db_password;
+                db_config.connectionNumber = 1;
+                db_config.name = "default";
+                db_config.isFast = false;
+                db_config.characterSet = "";
+                db_config.timeout = DB_TIMEOUT;
+                db_config.autoBatch = false;
+
+                drogon::app().addDbClient(db_config).addListener("0.0.0.0", 9001).loadConfigFile("config.json");
                 if (!document_root.empty())
                     drogon::app().setDocumentRoot(document_root);
                 drogon::app().enableSession();

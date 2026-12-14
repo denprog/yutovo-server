@@ -193,9 +193,14 @@ void AuthController::SendEmailCode(const HttpRequestPtr &req, std::function<void
     auto send_email =
         [this, session_id, session, action, language](const std::string& email)
         {
+#ifdef TEST
+            //the test build issues a fixed code so tests can exercise the code verification without e-mail access
+            std::string email_code = "000000";
+#else
             std::string email_code;
             for (int i = 0; i < 6; ++i)
                 email_code += std::to_string(SecureRandomUInt(10));
+#endif
 
             //the subject and the body come from server-side templates only
             EmailTemplate email_template = EmailTemplates::GetVerificationEmailTemplate(action, language);
@@ -396,48 +401,20 @@ void AuthController::SendEmailMessage(const HttpRequestPtr &req, std::function<v
         return;
 
     SessionPtr session = req->session();
-    auto json = req->getJsonObject();
-    if (!json || !json->isObject())
-    {
-        SendError(k400BadRequest, "Json not found in the request", session_id, callback);
-        return;
-    }
-
-    auto send_email = 
-        [this, session_id, session](const std::string& email, std::string& subject, std::string& message)
-        {
-            const Json::Value& v = app().getCustomConfig();
-            std::string email_name = v.get("email_name", "").asString();
-            CURLcode r = SendEmail(email_name, email, subject, message);
-            if (r == CURLE_OK)
-            {
-                GetLogger(session_id)->Info("Sent email to {}", email);
-                return true;
-            }
-            GetLogger(session_id)->Error("Error sending email to {}: {}", email, (int)r);
-            return false;
-        };
 
     orm::DbClientPtr db = app().getDbClient();
     ClearDbTurnOff t; //skip the clear db circles for a while
 
-    if (!json->isMember("subject") || !(*json)["subject"].isString() || !json->isMember("message") || !(*json)["message"].isString())
-    {
-        SendError(k400BadRequest, "Wrong json in the request", session_id, callback);
-        return;
-    }
-
+    //the subject and the body come from a server-side template only, client-supplied content is never sent
     std::string user_id = session->get<std::string>("user_id");
-    std::string subject = (*json)["subject"].asString();
-    std::string message = (*json)["message"].asString();
-    std::string email;
+    std::string email, login, name, language;
 
-    GetLogger(session_id)->Info("SendEmail request: subject={}", subject);
-    
+    GetLogger(session_id)->Info("SendEmail request: user_id={}", user_id);
+
     try
     {
-        //get the user email
-        orm::Result result = db->execSqlSync("select email from users where user_id=$1", user_id);
+        //get the user data
+        orm::Result result = db->execSqlSync("select email, login, name, language from users where user_id=$1", user_id);
         if (result.size() == 0)
         {
             SendError(k401Unauthorized, "Login or email are incorrect", session_id, callback);
@@ -445,7 +422,10 @@ void AuthController::SendEmailMessage(const HttpRequestPtr &req, std::function<v
         }
         auto row = result[0];
         email = row["email"].as<std::string>();
-    } 
+        login = row["login"].as<std::string>();
+        name = row["name"].as<std::string>();
+        language = row["language"].as<std::string>();
+    }
     catch (const orm::DrogonDbException& e)
     {
         GetLogger(req->getCookie("session_id"))->Error("Database error: {}", e.base().what());
@@ -453,13 +433,22 @@ void AuthController::SendEmailMessage(const HttpRequestPtr &req, std::function<v
         return;
     }
 
-    if (!send_email(email, subject, message))
+    EmailTemplate email_template = EmailTemplates::GetWelcomeEmailTemplate(login, name, language);
+    const Json::Value& v = app().getCustomConfig();
+    std::string email_name = v.get("email_name", "").asString();
+#ifdef TEST
+    CURLcode r = CURLE_OK; //the test build does not send real e-mails
+#else
+    CURLcode r = SendEmail(email_name, email, email_template.subject, email_template.body_html);
+#endif
+    if (r != CURLE_OK)
     {
+        GetLogger(session_id)->Error("Error sending email to {}: {}", email, (int)r);
         SendError(k500InternalServerError, "Error sending e-mail", session_id, callback);
         return;
     }
 
-    GetLogger(session_id)->Info("Sent email: user_id={}, email={}, subject={}", user_id, email, subject);
+    GetLogger(session_id)->Info("Sent email: user_id={}, email={}", user_id, email);
     SendOk(callback);
 }
 
@@ -479,17 +468,36 @@ void AuthController::Register(const HttpRequestPtr& req, std::function<void (con
         return;
     }
 
-#ifndef TEST
-    if (!json->isMember("email_code") || !(*json)["email_code"].isString() || !json->isMember("captcha") || !(*json)["captcha"].isString())
+    if (user.login.empty() || user.email.empty() || user.password.empty())
+    {
+        SendError(k400BadRequest, "Fields must not be empty", session_id, callback);
+        return;
+    }
+
+    if (!MailUtils::IsEmail(user.email))
+    {
+        SendError(k400BadRequest, "Wrong e-mail", session_id, callback);
+        return;
+    }
+
+    if (!json->isMember("email_code") || !(*json)["email_code"].isString())
     {
         SendError(k400BadRequest, "Wrong json in the request", session_id, callback);
         return;
     }
 
+    //the code proves control of exactly the address it was issued for, a code received on another e-mail must not verify this one
     auto email_code = (*json)["email_code"].asString();
-    if (email_code.empty() || !VerifyEmailCode(session, email_code))
+    if (email_code.empty() || session->get<std::string>("email_code_email") != user.email || !VerifyEmailCode(session, email_code))
     {
         SendError(k400BadRequest, "Wrong email code", session_id, callback);
+        return;
+    }
+
+#ifndef TEST
+    if (!json->isMember("captcha") || !(*json)["captcha"].isString())
+    {
+        SendError(k400BadRequest, "Wrong json in the request", session_id, callback);
         return;
     }
 
@@ -502,11 +510,6 @@ void AuthController::Register(const HttpRequestPtr& req, std::function<void (con
 #endif
 
     orm::DbClientPtr db = app().getDbClient();
-    if (user.login.empty() || user.email.empty() || user.password.empty())
-    {
-        SendError(k400BadRequest, "Fields must not be empty", session_id, callback);
-        return;
-    }
 
     try
     {

@@ -1468,6 +1468,21 @@ void ServiceController::SetUserSettings(const HttpRequestPtr& req, std::function
 
     if (!email.empty()) //set e-mail
     {
+        if (!MailUtils::IsEmail(email))
+        {
+            GetLogger(session_id)->Error("Wrong e-mail: {}", email);
+            SendError(k400BadRequest, "Wrong e-mail", session_id, callback);
+            return;
+        }
+
+        //the new address must be confirmed by a code issued for exactly this address, otherwise the account can be bound to someone else's e-mail
+        if (email_code.empty() || session->get<std::string>("email_code_email") != email || !VerifyEmailCode(session, email_code))
+        {
+            GetLogger(session_id)->Error("Wrong email code: user_id={}", user_id);
+            SendError(k400BadRequest, "Wrong email code", session_id, callback);
+            return;
+        }
+
         try
         {
             //check the e-mail doesn't exist

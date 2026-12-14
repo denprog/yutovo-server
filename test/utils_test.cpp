@@ -16,7 +16,7 @@ namespace yutovo_server_test
 
 using namespace drogon;
 
-TEST(MailUtilsTest, IsEmailValid)
+TEST(MailUtilsTest, is_email_valid)
 {
     EXPECT_TRUE(yutovo_server::MailUtils::IsEmail("user@example.com"));
     EXPECT_TRUE(yutovo_server::MailUtils::IsEmail("first.last+tag@sub.domain.io"));
@@ -24,7 +24,7 @@ TEST(MailUtilsTest, IsEmailValid)
     EXPECT_TRUE(yutovo_server::MailUtils::IsEmail("no-reply@yutovo.ru"));
 }
 
-TEST(MailUtilsTest, IsEmailInvalid)
+TEST(MailUtilsTest, is_email_invalid)
 {
     EXPECT_FALSE(yutovo_server::MailUtils::IsEmail(""));
     EXPECT_FALSE(yutovo_server::MailUtils::IsEmail("no-at-sign.com"));
@@ -42,7 +42,7 @@ TEST(MailUtilsTest, IsEmailInvalid)
     EXPECT_FALSE(yutovo_server::MailUtils::IsEmail(std::string(255, 'a') + "@x.com"));
 }
 
-TEST(MailUtilsTest, StripHeaderNewlines)
+TEST(MailUtilsTest, strip_header_newlines)
 {
     EXPECT_EQ(yutovo_server::MailUtils::StripHeaderNewlines("plain value"), "plain value");
     EXPECT_EQ(yutovo_server::MailUtils::StripHeaderNewlines("injected\r\nBcc: x@y.z"), "injectedBcc: x@y.z");
@@ -51,7 +51,7 @@ TEST(MailUtilsTest, StripHeaderNewlines)
     EXPECT_EQ(yutovo_server::MailUtils::StripHeaderNewlines(with_nul), "abcd");
 }
 
-TEST(MailUtilsTest, EncodeSubjectAscii)
+TEST(MailUtilsTest, encode_subject_ascii)
 {
     EXPECT_EQ(yutovo_server::MailUtils::EncodeSubject("Simple subject"), "Simple subject");
     std::string encoded = yutovo_server::MailUtils::EncodeSubject("Ok\r\nBcc: victim@example.com");
@@ -60,7 +60,7 @@ TEST(MailUtilsTest, EncodeSubjectAscii)
     EXPECT_EQ(encoded.find('\n'), std::string::npos);
 }
 
-TEST(MailUtilsTest, EncodeSubjectNonAscii)
+TEST(MailUtilsTest, encode_subject_non_ascii)
 {
     std::string encoded = yutovo_server::MailUtils::EncodeSubject("Смена пароля");
     EXPECT_NE(encoded.find("=?UTF-8?B?"), std::string::npos);
@@ -85,7 +85,7 @@ TEST(MailUtilsTest, EncodeSubjectNonAscii)
     }
 }
 
-TEST(MailUtilsTest, QuotedPrintableEncoding)
+TEST(MailUtilsTest, quoted_printable_encoding)
 {
     EXPECT_EQ(yutovo_server::MailUtils::QuotedPrintableEncode("plain"), "plain");
     EXPECT_EQ(yutovo_server::MailUtils::QuotedPrintableEncode("a=b"), "a=3Db");
@@ -102,7 +102,7 @@ TEST(MailUtilsTest, QuotedPrintableEncoding)
     EXPECT_EQ(yutovo_server::MailUtils::QuotedPrintableEncode("\xD0\xAF"), "=D0=AF");
 }
 
-TEST(MailUtilsTest, QuotedPrintableSoftBreaks)
+TEST(MailUtilsTest, quoted_printable_soft_breaks)
 {
     std::string long_line(200, 'x');
     std::string encoded = yutovo_server::MailUtils::QuotedPrintableEncode(long_line);
@@ -122,7 +122,7 @@ TEST(MailUtilsTest, QuotedPrintableSoftBreaks)
     EXPECT_EQ(unfolded, long_line);
 }
 
-TEST(MailUtilsTest, FormatRfc5322Date)
+TEST(MailUtilsTest, format_rfc5322_date)
 {
     std::string date = yutovo_server::MailUtils::FormatRfc5322Date();
     //RFC 5322 date-time, e.g. "Sun, 13 Dec 2026 09:27:07 +0300"
@@ -131,7 +131,7 @@ TEST(MailUtilsTest, FormatRfc5322Date)
     EXPECT_TRUE(std::regex_match(date, pattern)) << date;
 }
 
-TEST(MailUtilsTest, GenerateMessageId)
+TEST(MailUtilsTest, generate_message_id)
 {
     std::string id = yutovo_server::MailUtils::GenerateMessageId("no-reply@yutovo.ru");
     std::regex pattern("^<[0-9]+\\.[0-9A-F]{16}@yutovo\\.ru>$");
@@ -144,7 +144,7 @@ TEST(MailUtilsTest, GenerateMessageId)
     EXPECT_NE(id, yutovo_server::MailUtils::GenerateMessageId("no-reply@yutovo.ru"));
 }
 
-TEST(MailUtilsTest, EmailCodeCheckAcceptsLiveCode)
+TEST(MailUtilsTest, email_code_check_accepts_live_code)
 {
     using yutovo_server::MailUtils;
     auto verdict = 
@@ -160,7 +160,7 @@ TEST(MailUtilsTest, EmailCodeCheckAcceptsLiveCode)
     EXPECT_EQ(verdict("123456", "123456", 0, MailUtils::ttl_seconds), (int)MailUtils::Verdict::kAccepted);
 }
 
-TEST(MailUtilsTest, EmailCodeCheckCountsAttempts)
+TEST(MailUtilsTest, email_code_check_counts_attempts)
 {
     using yutovo_server::MailUtils;
     auto verdict = 
@@ -178,7 +178,7 @@ TEST(MailUtilsTest, EmailCodeCheckCountsAttempts)
     EXPECT_EQ(verdict("123456", "654321", MailUtils::max_attempts, 10), (int)MailUtils::Verdict::kInvalidated);
 }
 
-TEST(MailUtilsTest, EmailCodeCheckInvalidatesDeadCode)
+TEST(MailUtilsTest, email_code_check_invalidates_dead_code)
 {
     using yutovo_server::MailUtils;
     auto verdict = 
@@ -195,10 +195,10 @@ TEST(MailUtilsTest, EmailCodeCheckInvalidatesDeadCode)
     EXPECT_EQ(verdict("123456", "", 0, 10), (int)MailUtils::Verdict::kInvalidated);
 }
 
-TEST(EmailTemplatesTest, VerificationTemplates)
+TEST(EmailTemplatesTest, verification_templates)
 {
     yutovo_server::EmailTemplate t = yutovo_server::EmailTemplates::GetVerificationEmailTemplate("register", "ru");
-    EXPECT_EQ(t.subject, "Регистрация на Ютово");
+    EXPECT_EQ(t.subject, "Регистрация в Ютово");
     EXPECT_NE(t.body_html.find("EMAIL_CODE"), std::string::npos);
     EXPECT_NE(t.body_html.find("Подтвердите свою регистрацию"), std::string::npos);
     EXPECT_EQ(t.body_html.find("{{"), std::string::npos);
@@ -217,6 +217,27 @@ TEST(EmailTemplatesTest, VerificationTemplates)
     EXPECT_EQ(t.subject, "Register code");
     t = yutovo_server::EmailTemplates::GetVerificationEmailTemplate("unknown", "fr");
     EXPECT_EQ(t.subject, "Inscription sur Yutovo");
+}
+
+TEST(EmailTemplatesTest, welcome_template)
+{
+    yutovo_server::EmailTemplate t = yutovo_server::EmailTemplates::GetWelcomeEmailTemplate("<b>&User1</b>", "A & B", "en");
+    EXPECT_EQ(t.subject, "Registration on Yutovo");
+    //the user-supplied login and name are interpolated as text, never as html
+    EXPECT_EQ(t.body_html.find("<b>&User1</b>"), std::string::npos);
+    EXPECT_NE(t.body_html.find("Welcome, A &amp; B!"), std::string::npos);
+    EXPECT_NE(t.body_html.find("Your login: &lt;b&gt;&amp;User1&lt;/b&gt;."), std::string::npos);
+    EXPECT_NE(t.body_html.find("mailto:support@yutovo.ru"), std::string::npos);
+    EXPECT_EQ(t.body_html.find("{{"), std::string::npos);
+
+    //an empty name falls back to the login
+    t = yutovo_server::EmailTemplates::GetWelcomeEmailTemplate("User1", "", "en");
+    EXPECT_NE(t.body_html.find("Welcome, User1!"), std::string::npos);
+
+    t = yutovo_server::EmailTemplates::GetWelcomeEmailTemplate("User1", "Name", "ru");
+    EXPECT_EQ(t.subject, "Регистрация в Ютово");
+    EXPECT_NE(t.body_html.find("Ваш логин: User1."), std::string::npos);
+    EXPECT_NE(t.body_html.find("Добро пожаловать, Name!"), std::string::npos);
 }
 
 //The handler must reject invalid recipients before any SMTP activity

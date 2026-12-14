@@ -2001,4 +2001,83 @@ TEST_F(SolverActionTest, solver_action17)
     EXPECT_EQ(PostSolverAction(client, body, "deep_nesting;"), "deep_nesting;, id=\"0,1,0,0,0,0\"");
 }
 
+//A new e-mail is set only with a code issued for exactly this address
+TEST_F(ServiceTest, set_user_settings_email_code)
+{
+    auto client = HttpClient::newHttpClient(address);
+    client->enableCookies(true);
+
+    StartPage(client);
+
+    Register(client, "User1", "user1@mail.com", "11");
+
+    std::string access_token, document_id, name, language;
+    Login(client, "User1", "11", access_token, document_id, name, language);
+
+    //without a code the change is rejected
+    Json::Value body;
+    body["email"] = "new1@mail.com";
+    auto req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/service/set-user-settings");
+    req->addHeader("access_token", access_token);
+    auto resp = client->sendRequest(req, 10);
+    auto r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
+
+    //a code issued for another address is rejected
+    Json::Value code_body;
+    code_body["email"] = "other@mail.com";
+    code_body["captcha"] = "0";
+    code_body["action"] = "change_email";
+    req = HttpRequest::newHttpJsonRequest(code_body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/send-email-code");
+    resp = client->sendRequest(req, 10);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+
+    body["email_code"] = test_email_code;
+    req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/service/set-user-settings");
+    req->addHeader("access_token", access_token);
+    resp = client->sendRequest(req, 10);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k400BadRequest) << r->getStatusCode();
+
+    //a code issued for the new address is accepted
+    code_body["email"] = "new1@mail.com";
+    code_body["captcha"] = "0";
+    req = HttpRequest::newHttpJsonRequest(code_body);
+    req->setMethod(drogon::Post);
+    req->setPath("/auth/send-email-code");
+    resp = client->sendRequest(req, 10);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+
+    req = HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/service/set-user-settings");
+    req->addHeader("access_token", access_token);
+    resp = client->sendRequest(req, 10);
+    r = resp.second;
+    ASSERT_TRUE(r->getStatusCode() == k200OK) << r->getStatusCode();
+
+    //the settings show the new e-mail
+    Json::Value v;
+    req = HttpRequest::newHttpJsonRequest(v);
+    req->setMethod(drogon::Post);
+    req->setPath("/service/get-user-settings");
+    req->addHeader("access_token", access_token);
+    resp = client->sendRequest(req);
+    r = resp.second;
+    ASSERT_TRUE(r->getContentType() == CT_APPLICATION_JSON) << r->getContentType();
+    const auto json = r->jsonObject();
+    ASSERT_TRUE((*json)["email"] == "new1@mail.com") << json;
+
+    UnRegister(client, "User1", access_token);
 }
+
+}
+

@@ -79,10 +79,20 @@ int main(int argc, char** argv)
         {
             const char* test_port = std::getenv("TEST_PORT");
             uint16_t port = test_port ? (uint16_t)std::stoi(test_port) : 9001;
-            drogon::app().
-                createDbClient("postgresql", DB_HOST, DB_PORT, db_name, db_user, db_password, 1, "", "default", false, "", DB_TIMEOUT, false).
-                addListener("127.0.0.1", port).
-                loadConfigFile("config.json");
+            drogon::orm::PostgresConfig db_config{};
+            db_config.host = DB_HOST;
+            db_config.port = DB_PORT;
+            db_config.databaseName = db_name;
+            db_config.username = db_user;
+            db_config.password = db_password;
+            db_config.connectionNumber = 1;
+            db_config.name = "default";
+            db_config.isFast = false;
+            db_config.characterSet = "";
+            db_config.timeout = DB_TIMEOUT;
+            db_config.autoBatch = false;
+
+            drogon::app().addDbClient(db_config).addListener("127.0.0.1", port).loadConfigFile("config.json");
             std::string doc_root = fs::absolute(test_docroot).string();
             if (!doc_root.empty() && doc_root.back() != '/')
                 doc_root += '/';

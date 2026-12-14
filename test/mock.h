@@ -27,11 +27,12 @@ extern std::string address;
 struct TestBase
 {
     TestBase();
-    
+
     void StartPage(HttpClientPtr client);
-    
+
     void Register(HttpClientPtr client, std::string login, std::string email, std::string password);
     void Register(HttpClientPtr client, std::string login, std::string email, std::string password, std::string name);
+    void SendEmailCode(HttpClientPtr client, const std::string& login, const std::string& email);
     void UnRegister(HttpClientPtr client, std::string login, std::string& access_token);
 
     void Locate(HttpClientPtr client, const std::string& path);
@@ -49,6 +50,8 @@ struct TestBase
     void DeleteDocument(HttpClientPtr client, const std::string& access_token, const std::string document_id = "");
     void RenameDocument(HttpClientPtr client, const std::string& access_token, const std::string& document_id, const std::string& name);
     void GetDocumentName(HttpClientPtr client, const std::string& document_id, std::string& name);
+
+    static constexpr const char* test_email_code = "000000";
 };
 
 struct AuthTest : public testing::Test, TestBase
